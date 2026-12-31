@@ -56,8 +56,11 @@ This repo builds the full machinery around one answer:
 │   ├── quality_checks.py        15 data quality assertions
 │   ├── run_queries.py           executes sql/ and writes CSV output
 │   ├── classify_clusters.py     KMeans career clustering (Phase 2)
-│   └── make_plots.py            era curves + cluster scatters (Phase 3)
-├── tests/                       pytest suite, 55 tests
+│   ├── make_plots.py            era curves + cluster scatters (Phase 3)
+│   └── dashboard_data.py        dashboard data layer (no Streamlit import)
+├── dashboard/
+│   └── app.py                   Streamlit + Plotly interactive dashboard
+├── tests/                       pytest suite, 68 tests
 ├── reports/                     quality + cluster reports, findings memo,
 │                                figures/ (PNG charts), queries/ (generated)
 ├── basketball_project_sql_queries.sql   original BigQuery dialect, for provenance
@@ -70,7 +73,7 @@ This repo builds the full machinery around one answer:
 ## Quickstart
 
 ```bash
-make setup     # create .venv and install duckdb, pandas, scikit-learn, matplotlib, pytest
+make setup     # create .venv and install duckdb, pandas, scikit-learn, matplotlib, plotly, streamlit, pytest
 make all       # build db, run queries, check quality, cluster, plot, run tests
 ```
 
@@ -82,6 +85,7 @@ make queries   # every statement in sql/ -> reports/queries/*.csv
 make quality   # 15 checks -> reports/data_quality.md
 make clusters  # KMeans classification -> reports/clusters.{csv,md}
 make plots     # era curves + cluster scatters -> reports/figures/*.png
+make dashboard # Streamlit + Plotly dashboard at localhost:8501
 make test      # pytest
 make clean     # remove the database and generated output
 ```
@@ -89,7 +93,8 @@ make clean     # remove the database and generated output
 `make all` is the single command to verify the project from a clean checkout.
 
 **Built with:** SQL (window functions, CTEs, joins) · DuckDB · Python (pandas,
-NumPy, scikit-learn, matplotlib) · pytest · Makefile · Markdown reports.
+NumPy, scikit-learn, matplotlib, Plotly) · Streamlit · pytest · Makefile ·
+Markdown reports.
 
 ---
 
@@ -279,6 +284,26 @@ cohort medians and landmark players annotated:
 The narrative summary of what the data says lives in
 [`reports/findings.md`](reports/findings.md).
 
+## Section 8: Interactive dashboard (`make dashboard`)
+
+[`dashboard/app.py`](dashboard/app.py) ·
+[`src/dashboard_data.py`](src/dashboard_data.py)
+
+A Streamlit + Plotly app over the same DuckDB views, so it cannot disagree with
+the reports above. The data layer is deliberately Streamlit-free and unit-tested;
+the app itself is smoke-tested headlessly with `streamlit.testing.AppTest`.
+
+| Tab | What you can do |
+|---|---|
+| Era explorer | switch between raw volume, per-minute rate, scoring index and league rates; decade bars; rank any season by seven rates |
+| Player explorer | search a career, compare raw PTS/36 against the league line, then the era-adjusted z-score; season table |
+| Archetypes | re-project the cohort on any two of the six features, filter clusters, read the profile table and member lists |
+| Data quality | the 15 assertions with severity, observed vs expected, and pass state |
+
+```bash
+make dashboard   # http://localhost:8501
+```
+
 ---
 
 ## Limitations
@@ -306,6 +331,8 @@ The narrative summary of what the data says lives in
   seed-stability checks and 17 dedicated tests.
 - **Phase 3 — delivery.** Done: era curves, cluster scatter plots (`make plots`)
   and a findings memo (`reports/findings.md`).
+- **Phase 4 — interactive.** Done: Streamlit + Plotly dashboard (`make dashboard`)
+  with era, player, archetype and data-quality views.
 
 ---
 

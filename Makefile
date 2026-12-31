@@ -2,7 +2,7 @@ PY := .venv/bin/python
 DB := data/nba.duckdb
 SOURCES := data/Seasons_Stats.csv data/Players.csv data/player_data.csv
 
-.PHONY: all setup db queries quality clusters plots test clean
+.PHONY: all setup db queries quality clusters plots dashboard test clean
 
 all: db queries quality clusters plots test
 
@@ -27,6 +27,9 @@ clusters: db
 
 plots: db
 	$(PY) -m src.make_plots
+
+dashboard: db
+	.venv/bin/streamlit run dashboard/app.py
 
 test: db
 	.venv/bin/pytest -q
