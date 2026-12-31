@@ -64,6 +64,11 @@ def load_quality() -> pd.DataFrame:
     return dd.quality_results(get_connection())
 
 
+@st.cache_data(show_spinner=False)
+def load_aging() -> dict[str, pd.DataFrame]:
+    return dd.aging_frames(get_connection())
+
+
 def _base_layout(fig: go.Figure, height: int = 380) -> go.Figure:
     fig.update_layout(
         height=height,
@@ -110,8 +115,8 @@ c3.metric(
 )
 c4.metric("Clustered careers", f"{len(load_cohort()):,}")
 
-tab_era, tab_player, tab_clusters, tab_quality = st.tabs(
-    ["Era explorer", "Player explorer", "Archetypes", "Data quality"]
+tab_era, tab_player, tab_clusters, tab_aging, tab_quality = st.tabs(
+    ["Era explorer", "Player explorer", "Archetypes", "Aging", "Data quality"]
 )
 
 # --------------------------------------------------------------------------
@@ -348,6 +353,80 @@ with tab_clusters:
     st.dataframe(
         dd.cluster_members(cohort, pick),
         width="stretch", hide_index=True, height=340,
+    )
+
+# --------------------------------------------------------------------------
+# Aging
+# --------------------------------------------------------------------------
+with tab_aging:
+    aging = load_aging()
+    curve, cross, peaks = aging["curve"], aging["cross"], aging["peaks"]
+
+    st.caption(
+        "Delta method: each player's own year-over-year change in era-adjusted "
+        "PTS/36, averaged by age and cumulated from 20. The cross-sectional "
+        "mean is shown beside it because it is inflated at 20-21 by selection — "
+        "only exceptional players earn minutes that young."
+    )
+
+    left, right = st.columns(2)
+    with left:
+        fig = go.Figure()
+        for name in sorted(curve["cluster_name"].unique()):
+            sub = curve[curve["cluster_name"] == name].sort_values("Age")
+            fig.add_trace(go.Scatter(
+                x=sub["Age"], y=sub["cumulative_z"], name=name,
+                mode="lines+markers", line=dict(width=2),
+            ))
+            peak = peaks[peaks["cluster_name"] == name]
+            if not peak.empty:
+                fig.add_trace(go.Scatter(
+                    x=[peak["peak_age"].iloc[0]], y=[peak["peak_z"].iloc[0]],
+                    mode="markers", marker=dict(symbol="star", size=15,
+                                                line=dict(color="white", width=1)),
+                    name=f"{name} peak", showlegend=False, hoverinfo="skip",
+                ))
+        fig.add_hline(y=0, line=dict(color="#999999", width=1, dash="dash"))
+        fig.update_layout(
+            title="Delta method: within-player change",
+            xaxis=dict(title="Age"),
+            yaxis=dict(title="Cumulative PTS/36 (SD, anchored at 20)"),
+        )
+        st.plotly_chart(_base_layout(fig, 420), width="stretch")
+
+    with right:
+        fig = go.Figure()
+        for name in sorted(cross["cluster_name"].unique()):
+            sub = cross[cross["cluster_name"] == name].sort_values("Age")
+            fig.add_trace(go.Scatter(
+                x=sub["Age"], y=sub["mean_z"], name=name,
+                mode="lines+markers", line=dict(width=2, dash="dot"),
+            ))
+        fig.add_hline(y=0, line=dict(color="#999999", width=1, dash="dash"))
+        fig.update_layout(
+            title="Cross-sectional: inflated at the young end",
+            xaxis=dict(title="Age"),
+            yaxis=dict(title="Mean PTS/36 (SD)"),
+        )
+        st.plotly_chart(_base_layout(fig, 420), width="stretch")
+
+    st.subheader("Peak and decline")
+    st.dataframe(
+        peaks[["cluster_name", "peak_age", "peak_z", "decline_per_year", "pairs"]],
+        width="stretch", hide_index=True,
+        column_config={
+            "cluster_name": "Archetype",
+            "peak_age": st.column_config.NumberColumn("Peak age", format="%d"),
+            "peak_z": st.column_config.NumberColumn("Peak (SD)", format="%+.3f"),
+            "decline_per_year": st.column_config.NumberColumn(
+                "Decline SD/year", format="%+.3f"),
+            "pairs": st.column_config.NumberColumn("Pairs", format="%d"),
+        },
+    )
+    st.caption(
+        "Rebounders peak earliest and flattest — rebounding is the least "
+        "skill-dependent box-score skill. Scorers reach the highest level and "
+        "fall fastest."
     )
 
 # --------------------------------------------------------------------------

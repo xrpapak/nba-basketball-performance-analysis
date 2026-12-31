@@ -213,6 +213,36 @@ def quality_results(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     return pd.DataFrame(run_checks(con))
 
 
+def aging_frames(con: duckdb.DuckDBPyConnection) -> dict[str, pd.DataFrame]:
+    """Aging curves by archetype, from the same code `make aging` runs.
+
+    Returns the delta-method level curve, the cross-sectional contrast, the
+    per-age deltas and the peak table, so the dashboard tab and
+    reports/aging_curves.md can never disagree.
+    """
+    from src.aging_curves import (
+        cross_sectional,
+        cumulative_curve,
+        delta_curve,
+        delta_pairs,
+        load_age_seasons,
+        peak_and_decline,
+    )
+
+    seasons = load_age_seasons(con)
+    cross = cross_sectional(seasons)
+    pairs = delta_pairs(seasons)
+    delta = delta_curve(pairs)
+    curve = cumulative_curve(delta)
+    return {
+        "curve": curve,
+        "cross": cross,
+        "delta": delta,
+        "peaks": peak_and_decline(curve),
+        "pairs": pairs,
+    }
+
+
 def era_extremes(con: duckdb.DuckDBPyConnection) -> dict[str, dict]:
     """Easiest and hardest scoring seasons, for headline metrics."""
     frame = era_seasons(con)

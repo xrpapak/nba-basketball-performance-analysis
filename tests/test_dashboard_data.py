@@ -145,6 +145,20 @@ def test_quality_results_cover_all_checks(con):
     assert frame["passed"].all()
 
 
+def test_aging_frames_match_the_cli_report(con):
+    """The dashboard tab must read the same numbers as reports/aging_curves.md."""
+    frames = dd.aging_frames(con)
+    assert set(frames) == {"curve", "cross", "delta", "peaks", "pairs"}
+    peaks = frames["peaks"].set_index("cluster_name")
+    assert set(peaks.index) == {"Scorer", "Playmaker", "Rebounder"}
+    assert peaks.loc["Rebounder", "peak_age"] == 21
+    assert peaks.loc["Scorer", "peak_age"] == 24
+    assert peaks.loc["Playmaker", "peak_age"] == 24
+    assert (peaks["decline_per_year"] < 0).all()
+    assert len(frames["pairs"]) > 10_000
+    assert frames["curve"]["cumulative_z"].notna().all()
+
+
 def test_streamlit_app_renders_without_exception():
     """Smoke-test the real app: it must build all four tabs cleanly."""
     pytest.importorskip("streamlit")
@@ -156,6 +170,6 @@ def test_streamlit_app_renders_without_exception():
     app = AppTest.from_file(str(app_path), default_timeout=180).run()
     assert not app.exception, [e.value for e in app.exception]
     assert [t.label for t in app.tabs] == [
-        "Era explorer", "Player explorer", "Archetypes", "Data quality",
+        "Era explorer", "Player explorer", "Archetypes", "Aging", "Data quality",
     ]
-    assert len(app.dataframe) >= 4
+    assert len(app.dataframe) >= 5
