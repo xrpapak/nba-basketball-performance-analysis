@@ -1,5 +1,7 @@
 # Basketball Player & Team Performance Analysis
 
+[![CI](https://github.com/xrpapak/nba-basketball-performance-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/xrpapak/nba-basketball-performance-analysis/actions/workflows/ci.yml)
+
 **67 seasons. 24,624 player-seasons. 3,921 players. One command to verify all of it.**
 
 A reproducible NBA analysis pipeline on a commodity laptop: advanced SQL on a local
@@ -61,6 +63,7 @@ This repo builds the full machinery around one answer:
 │   └── dashboard_data.py        dashboard data layer (no Streamlit import)
 ├── dashboard/
 │   └── app.py                   Streamlit + Plotly interactive dashboard
+├── .github/workflows/ci.yml     CI: make setup && make all on every push
 ├── tests/                       pytest suite, 84 tests
 ├── reports/                     quality + cluster reports, findings memo,
 │                                figures/ (PNG charts), queries/ (generated)
@@ -93,6 +96,8 @@ make clean     # remove the database and generated output
 ```
 
 `make all` is the single command to verify the project from a clean checkout.
+CI runs exactly that on every push, then fails if the pipeline dirtied a tracked
+file — so "reproducible" is enforced, not asserted.
 
 **Built with:** SQL (window functions, CTEs, joins) · DuckDB · Python (pandas,
 NumPy, scikit-learn, matplotlib, Plotly) · Streamlit · pytest · Makefile ·

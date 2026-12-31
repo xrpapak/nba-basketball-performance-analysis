@@ -35,7 +35,7 @@ dashboard: db
 	.venv/bin/streamlit run dashboard/app.py
 
 test: db
-	.venv/bin/pytest -q
+	.venv/bin/pytest
 
 clean:
 	rm -f $(DB) $(DB).wal

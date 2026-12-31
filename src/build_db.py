@@ -75,19 +75,6 @@ SELECT * FROM season_stats WHERE Tm <> 'TOT';
 CREATE OR REPLACE VIEW season_stats_tot AS
 SELECT * FROM season_stats WHERE Tm = 'TOT';
 
-CREATE OR REPLACE VIEW player_season AS
-SELECT
-    Player,
-    Year,
-    Tm,
-    SUM(PTS) AS PTS,
-    SUM(AST) AS AST,
-    SUM(TRB) AS TRB,
-    SUM(MP)  AS MP,
-    SUM(G)   AS G
-FROM season_stats_team
-GROUP BY Player, Year, Tm;
-
 -- Era adjustment layer (Phase 2).
 --
 -- Per-36 rates cover the full 1950-2017 span. Player possessions used

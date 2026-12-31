@@ -156,7 +156,6 @@ def _annotate_players(ax, cohort: pd.DataFrame, xcol: str, ycol: str,
 def plot_cluster_scatter(cohort: pd.DataFrame, xcol: str, ycol: str,
                          path, title: str, picks: list[str],
                          offsets: dict[str, tuple[int, int]],
-                         equal_aspect: bool = False,
                          legend_loc: str = "lower right") -> None:
     from matplotlib.lines import Line2D
 
@@ -194,12 +193,6 @@ def plot_cluster_scatter(cohort: pd.DataFrame, xcol: str, ycol: str,
     ax.set_title(title, fontsize=11.5, loc="left")
     ax.legend(handles=handles, fontsize=8.5, frameon=True, framealpha=0.9,
               loc=legend_loc)
-    if equal_aspect:
-        lim = max(cohort[xcol].max(), cohort[ycol].max()) * 1.05
-        ax.plot([0, lim], [0, lim], color="#aaaaaa", linewidth=0.8,
-                linestyle=":", zorder=1)
-        ax.set_xlim(0, lim)
-        ax.set_ylim(0, lim)
     ax.grid(alpha=0.25)
     fig.tight_layout()
     fig.savefig(path)
@@ -244,7 +237,7 @@ def main() -> int:
          "David Robinson*": (8, 4, "left"),
          "Michael Jordan*": (0, 12, "center"),
          "Alvin Robertson": (-8, 12, "center")},
-        equal_aspect=False, legend_loc="upper left",
+        legend_loc="upper left",
     )
     print(f"wrote {ERA_CURVES_PNG}")
     print(f"wrote {ERA_DECADES_PNG}")
