@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# DuckDB database (rebuilt from data/*.csv by `make db`)
+data/*.duckdb
+data/*.duckdb.wal
+
+# Generated query output (rebuilt by `make queries`)
+reports/queries/
+
+# macOS
+.DS_Store
