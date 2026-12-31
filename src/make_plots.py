@@ -32,7 +32,6 @@ from src.config import (  # noqa: E402
     DB_PATH,
     ERA_CURVES_PNG,
     ERA_DECADES_PNG,
-    MP_QUALIFYING,
     ensure_dirs,
 )
 
@@ -46,47 +45,16 @@ CLUSTER_COLORS = ["#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3",
 
 
 def _era_frames(con: duckdb.DuckDBPyConnection) -> tuple[pd.DataFrame, pd.DataFrame]:
-    season = con.execute(
-        f"""
-        SELECT l.Year,
-               l.lg_pts_per_36,
-               s.avg_mp,
-               s.pts_per_season_player,
-               e.scoring_index
-        FROM league_rates l
-        JOIN season_era_index e USING (Year)
-        JOIN (
-            SELECT Year,
-                   AVG(MP) AS avg_mp,
-                   SUM(PTS) / COUNT(*) AS pts_per_season_player
-            FROM player_rates
-            WHERE MP >= {MP_QUALIFYING}
-            GROUP BY Year
-        ) s USING (Year)
-        ORDER BY Year
-        """
-    ).df()
-    decade = con.execute(
-        """
-        SELECT (Year // 10) * 10 AS decade,
-               AVG(scoring_index) AS scoring_index
-        FROM season_era_index
-        GROUP BY decade
-        ORDER BY decade
-        """
-    ).df()
-    # Raw volume needs the full team-row season grid, not only qualifying
-    # minutes: it is the "what people remember" metric we contrast with rates.
-    raw = con.execute(
-        """
-        SELECT Year,
-               SUM(PTS) / COUNT(DISTINCT Player) AS pts_per_player
-        FROM season_stats_team
-        WHERE PTS IS NOT NULL
-        GROUP BY Year
-        """
-    ).df().sort_values("Year")
-    return season.merge(raw, on="Year"), decade
+    """Season and decade frames, both from the canonical volume definition.
+
+    Delegates to `src.dashboard_data` so the figure and the dashboard cannot
+    disagree about what "points per player-season" means.
+    """
+    from src.dashboard_data import era_decades, era_seasons
+
+    season = era_seasons(con)
+    decade = era_decades(con)
+    return season, decade
 
 
 def plot_era_curves(season: pd.DataFrame) -> None:

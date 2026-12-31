@@ -40,7 +40,22 @@ def connect(db_path=DB_PATH, read_only: bool = True) -> duckdb.DuckDBPyConnectio
 
 
 def era_seasons(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
-    """Per-season league context: raw volume, per-36 rate, scoring index."""
+    """Per-season league context: raw volume, per-36 rate, scoring index.
+
+    `pts_per_player` is the single canonical definition of raw volume in this
+    project, and every consumer (figures, dashboard, README, findings memo)
+    reads it from here:
+
+        SUM(PTS) / COUNT(DISTINCT Player)  over season_stats_team
+
+    `season_stats_team` excludes `Tm = 'TOT'` rows, so a player traded
+    mid-season is counted once instead of twice, and `COUNT(DISTINCT Player)`
+    makes that explicit rather than relying on the view alone. No minutes
+    filter is applied: the point of the series is raw volume, including the
+    bench. Decade aggregates must be the mean of these yearly values, never a
+    ratio of decade sums (which divides ten years of points by ten years of
+    distinct players and inflates the result roughly tenfold).
+    """
     return con.execute(
         f"""
         SELECT e.Year,
@@ -48,17 +63,21 @@ def era_seasons(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
                e.scoring_index,
                e.lg_ast_per_36,
                e.lg_trb_per_36,
-               s.avg_mp,
-               s.pts_per_player
+               m.avg_mp,
+               v.pts_per_player
         FROM season_era_index e
         JOIN (
-            SELECT Year,
-                   AVG(MP) AS avg_mp,
-                   SUM(PTS) / COUNT(*) AS pts_per_player
+            SELECT Year, AVG(MP) AS avg_mp
             FROM player_rates
             WHERE MP >= {MP_QUALIFYING}
             GROUP BY Year
-        ) s USING (Year)
+        ) m USING (Year)
+        JOIN (
+            SELECT Year, SUM(PTS) / COUNT(DISTINCT Player) AS pts_per_player
+            FROM season_stats_team
+            WHERE PTS IS NOT NULL
+            GROUP BY Year
+        ) v USING (Year)
         ORDER BY e.Year
         """
     ).df()
@@ -72,6 +91,26 @@ def era_decades(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
                AVG(scoring_index) AS scoring_index,
                COUNT(*) AS seasons
         FROM season_era_index
+        GROUP BY decade
+        ORDER BY decade
+        """
+    ).df()
+
+
+def volume_by_decade(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
+    """Decade means of the canonical volume series (mean of yearly ratios)."""
+    return con.execute(
+        """
+        WITH yearly AS (
+            SELECT Year, SUM(PTS) / COUNT(DISTINCT Player) AS pts_per_player
+            FROM season_stats_team
+            WHERE PTS IS NOT NULL
+            GROUP BY Year
+        )
+        SELECT (Year // 10) * 10 AS decade,
+               AVG(pts_per_player) AS pts_per_player,
+               COUNT(*) AS seasons
+        FROM yearly
         GROUP BY decade
         ORDER BY decade
         """

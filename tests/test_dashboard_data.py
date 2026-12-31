@@ -26,6 +26,60 @@ def test_era_decades_has_seven_decades(con):
     assert frame["seasons"].sum() == len(dd.era_seasons(con))
 
 
+def test_volume_uses_the_canonical_definition(con):
+    """pts_per_player = SUM(PTS)/COUNT(DISTINCT Player) over season_stats_team.
+
+    Pinned because three different definitions once coexisted: the TOT-inclusive
+    one double counts traded players, and a ratio of decade sums inflates the
+    decade figure roughly tenfold.
+    """
+    frame = dd.era_seasons(con).set_index("Year")
+    canonical = con.execute(
+        """
+        SELECT Year, SUM(PTS) / COUNT(DISTINCT Player) AS v
+        FROM season_stats_team WHERE PTS IS NOT NULL GROUP BY Year
+        """
+    ).df().set_index("Year")["v"]
+    for year in (1961, 1996, 2017):
+        assert frame.loc[year, "pts_per_player"] == pytest.approx(canonical[year])
+
+    # the TOT-inclusive definition is materially different, not a rounding gap
+    tot_inclusive = con.execute(
+        """
+        SELECT SUM(PTS) / COUNT(*) AS v FROM season_stats WHERE Year = 2017
+        """
+    ).fetchone()[0]
+    assert abs(frame.loc[2017, "pts_per_player"] - tot_inclusive) > 20
+
+
+def test_volume_by_decade_is_mean_of_yearly_ratios(con):
+    """A decade must average the yearly values, never divide decade sums."""
+    decades = dd.volume_by_decade(con).set_index("decade")
+    yearly = dd.era_seasons(con)
+    yearly["decade"] = (yearly["Year"] // 10) * 10
+    expected = yearly.groupby("decade")["pts_per_player"].mean()
+    # era_seasons starts at 1952 (league baselines need 200+ MP seasons), so the
+    # 1950s decade covers 8 years there and 10 in volume_by_decade: compare the
+    # decades both cover in full.
+    for decade, value in expected.items():
+        if decade == 1950:
+            continue
+        assert decades.loc[decade, "pts_per_player"] == pytest.approx(value)
+    # the ratio-of-decade-sums bug produced ~2343 for the 1960s
+    assert decades.loc[1960, "pts_per_player"] < 1000
+
+
+def test_figures_and_dashboard_share_one_volume_definition(con):
+    """make_plots must not compute its own pts_per_player."""
+    from src.make_plots import _era_frames
+
+    season, _decade = _era_frames(con)
+    dashboard = dd.era_seasons(con)
+    assert season["pts_per_player"].tolist() == pytest.approx(
+        dashboard["pts_per_player"].tolist()
+    )
+
+
 def test_era_extremes_match_readme(con):
     ext = dd.era_extremes(con)
     assert ext["hardest"]["year"] == 1954

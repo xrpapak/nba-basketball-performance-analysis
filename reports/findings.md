@@ -8,10 +8,10 @@ the numbers: regenerate and copy.
 
 ![Era curves](figures/era_curves.png)
 
-- Points per player-season peak near 800 around 1969 and sit near 520 in the
-  2010s (top panel; the dips in 1999 and 2012 are lockout seasons). The same
-  league measured per minute falls from ~16.6 to ~14.6 PTS/36 (middle panel):
-  much of the apparent decline is pace and minutes, not shooting.
+- Points per player-season peak at 803 in 1961 and sit near 512 by the 2010s
+  (top panel; the dips in 1999 and 2012 are lockout seasons). The same league
+  measured per minute falls from ~16.6 to ~14.6 PTS/36 (middle panel): much of
+  the apparent decline is pace and minutes, not shooting.
 - Mean qualifying MP per player drops from 1,438 (1960s) to 1,073 (2010s) —
   volume metrics mix three effects: talent, pace, and playing time.
 - After removing the season mean and SD (within-era z-scores), Wilt Chamberlain's

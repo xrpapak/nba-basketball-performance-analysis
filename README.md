@@ -28,7 +28,7 @@ This repo builds the full machinery around one answer:
   era adjustment; then KMeans clustering with silhouette k-selection, seed
   stability checks, and named, human-readable archetypes.
 - **The delivery** — a findings memo and four figures regenerated from the
-  database, with the key claims pinned by tests. 55 tests total.
+  database, with the key claims pinned by tests. 81 tests total.
 
 `make all` runs every step end to end from a clean checkout.
 
@@ -61,7 +61,7 @@ This repo builds the full machinery around one answer:
 │   └── dashboard_data.py        dashboard data layer (no Streamlit import)
 ├── dashboard/
 │   └── app.py                   Streamlit + Plotly interactive dashboard
-├── tests/                       pytest suite, 78 tests
+├── tests/                       pytest suite, 81 tests
 ├── reports/                     quality + cluster reports, findings memo,
 │                                figures/ (PNG charts), queries/ (generated)
 ├── basketball_project_sql_queries.sql   original BigQuery dialect, for provenance
@@ -339,7 +339,7 @@ age-30 scorer is usually a different player than its age-24 scorer.
 ## Limitations
 
 - **Raw counting stats are not era-comparable.** Average points per player-season
-  falls from 682 in the 1960s to 443 in the 2010s, a 35% drop. But points per 36
+  falls from 746 in the 1960s to 512 in the 2010s, a 31% drop. But points per 36
   minutes only fall from 15.68 to 13.17 (16%), and mean minutes fall from 1,438 to
   1,073 (25%). Most of the apparent scoring decline is fewer minutes and fewer
   possessions, not worse scoring. Any ranking built on raw totals inherits this
