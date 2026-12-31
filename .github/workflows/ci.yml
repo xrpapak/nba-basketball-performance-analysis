@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    name: make setup && make all
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: make setup
+
+      - name: Build database, run queries, check quality, cluster, plot, test
+        run: make all
+
+      - name: Verify generated artifacts are committed
+        run: |
+          set -e
+          for f in reports/data_quality.md reports/clusters.md \
+                   reports/aging_curves.md reports/figures/era_curves.png \
+                   reports/figures/era_decades.png \
+                   reports/figures/cluster_scatter_pts_ast.png \
+                   reports/figures/cluster_scatter_trb_def.png \
+                   reports/figures/aging_curves.png; do
+            test -s "$f" || { echo "missing or empty: $f"; exit 1; }
+          done
+          echo "all committed artifacts present"
+
+      - name: Fail if the pipeline dirtied tracked files
+        run: |
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            echo "tracked files changed during make all:"
+            git status --porcelain --untracked-files=no
+            git diff --stat
+            exit 1
+          fi
+          echo "working tree clean: the pipeline is reproducible"
