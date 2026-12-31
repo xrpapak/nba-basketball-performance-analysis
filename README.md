@@ -30,7 +30,7 @@ This repo builds the full machinery around one answer:
   era adjustment; then KMeans clustering with silhouette k-selection, seed
   stability checks, and named, human-readable archetypes.
 - **The delivery** — a findings memo and four figures regenerated from the
-  database, with the key claims pinned by tests. 84 tests total.
+  database, with the key claims pinned by tests. 85 tests total.
 
 `make all` runs every step end to end from a clean checkout.
 
@@ -64,7 +64,7 @@ This repo builds the full machinery around one answer:
 ├── dashboard/
 │   └── app.py                   Streamlit + Plotly interactive dashboard
 ├── .github/workflows/ci.yml     CI: make setup && make all on every push
-├── tests/                       pytest suite, 84 tests
+├── tests/                       pytest suite, 85 tests
 ├── reports/                     quality + cluster reports, findings memo,
 │                                figures/ (PNG charts), queries/ (generated)
 ├── basketball_project_sql_queries.sql   original BigQuery dialect, for provenance
@@ -96,8 +96,10 @@ make clean     # remove the database and generated output
 ```
 
 `make all` is the single command to verify the project from a clean checkout.
-CI runs exactly that on every push, then fails if the pipeline dirtied a tracked
-file — so "reproducible" is enforced, not asserted.
+CI runs exactly that on every push, then fails if the pipeline changed a tracked
+source file — so "reproducible" is enforced, not asserted. Regenerated artifacts
+(matplotlib PNGs differ in font rasterisation across platforms) are reported
+rather than treated as failures.
 
 **Built with:** SQL (window functions, CTEs, joins) · DuckDB · Python (pandas,
 NumPy, scikit-learn, matplotlib, Plotly) · Streamlit · pytest · Makefile ·
@@ -305,6 +307,7 @@ the app itself is smoke-tested headlessly with `streamlit.testing.AppTest`.
 | Era explorer | switch between raw volume, per-minute rate, scoring index and league rates; decade bars; rank any season by seven rates |
 | Player explorer | search a career, compare raw PTS/36 against the league line, then the era-adjusted z-score; season table |
 | Archetypes | re-project the cohort on any two of the six features, filter clusters, read the profile table and member lists |
+| Aging | delta-method aging curves per archetype, cross-sectional bias beside them, peak age and decline table |
 | Data quality | the 15 assertions with severity, observed vs expected, and pass state |
 
 **Era explorer** — the same contrast as Section 7, now interactive:
@@ -379,7 +382,7 @@ age-30 scorer is usually a different player than its age-24 scorer.
 - **Phase 3 — delivery.** Done: era curves, cluster scatter plots (`make plots`)
   and a findings memo (`reports/findings.md`).
 - **Phase 4 — interactive.** Done: Streamlit + Plotly dashboard (`make dashboard`)
-  with era, player, archetype and data-quality views.
+  with era, player, archetype, aging and data-quality views.
 - **Phase 5 — aging.** Done: delta-method aging curves per archetype
   (`make aging`), with the cross-sectional bias shown beside them.
 
