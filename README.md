@@ -307,6 +307,18 @@ the app itself is smoke-tested headlessly with `streamlit.testing.AppTest`.
 | Archetypes | re-project the cohort on any two of the six features, filter clusters, read the profile table and member lists |
 | Data quality | the 15 assertions with severity, observed vs expected, and pass state |
 
+**Era explorer** — the same contrast as Section 7, now interactive:
+
+![Dashboard era explorer](reports/figures/dashboard_era_explorer.png)
+
+**Archetypes** — the cohort re-projected on any two features, with centroids:
+
+![Dashboard archetypes](reports/figures/dashboard_archetypes.png)
+
+**Data quality** — the 15 assertions the build enforces:
+
+![Dashboard data quality](reports/figures/dashboard_data_quality.png)
+
 ```bash
 make dashboard   # http://localhost:8501
 ```
