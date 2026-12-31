@@ -45,12 +45,29 @@ jobs:
           done
           echo "all committed artifacts present"
 
-      - name: Fail if the pipeline dirtied tracked files
+      - name: Report regenerated artifacts
+        if: always()
         run: |
-          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-            echo "tracked files changed during make all:"
-            git status --porcelain --untracked-files=no
-            git diff --stat
+          changed="$(git status --porcelain --untracked-files=no || true)"
+          if [ -n "$changed" ]; then
+            echo "tracked files rewritten by make all:"
+            echo "$changed"
+            git diff --stat || true
+          else
+            echo "no tracked file was rewritten"
+          fi
+
+      - name: Fail if the pipeline changed source files
+        run: |
+          # Only source is required to be stable. Generated reports and PNGs are
+          # outputs: matplotlib rasterises fonts per platform, so byte-identical
+          # images across macOS and Linux is not a reasonable invariant.
+          if [ -n "$(git status --porcelain --untracked-files=no -- \
+                       src sql tests dashboard Makefile requirements.txt \
+                       pytest.ini)" ]; then
+            echo "::error::make all rewrote source files"
+            git status --porcelain --untracked-files=no -- \
+              src sql tests dashboard Makefile requirements.txt pytest.ini
             exit 1
           fi
-          echo "working tree clean: the pipeline is reproducible"
+          echo "source tree clean: the pipeline does not rewrite its own code"
