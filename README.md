@@ -38,9 +38,11 @@ gets published.
 │   ├── build_db.py              CSV -> DuckDB, with cleaning + era views
 │   ├── quality_checks.py        15 data quality assertions
 │   ├── run_queries.py           executes sql/ and writes CSV output
-│   └── classify_clusters.py     KMeans career clustering (Phase 2)
-├── tests/                       pytest suite, 48 tests
-├── reports/                     quality report, cluster report, query output
+│   ├── classify_clusters.py     KMeans career clustering (Phase 2)
+│   └── make_plots.py            era curves + cluster scatters (Phase 3)
+├── tests/                       pytest suite, 55 tests
+├── reports/                     quality + cluster reports, findings memo,
+│                                figures/ (PNG charts), queries/ (generated)
 ├── basketball_project_sql_queries.sql   original BigQuery dialect, for provenance
 ├── Makefile
 └── requirements.txt
@@ -51,8 +53,8 @@ gets published.
 ## Quickstart
 
 ```bash
-make setup     # create .venv and install duckdb, pandas, scikit-learn, pytest
-make all       # build db, run queries, check quality, cluster, run tests
+make setup     # create .venv and install duckdb, pandas, scikit-learn, matplotlib, pytest
+make all       # build db, run queries, check quality, cluster, plot, run tests
 ```
 
 Individual steps:
@@ -62,6 +64,7 @@ make db        # data/nba.duckdb from the three CSVs
 make queries   # every statement in sql/ -> reports/queries/*.csv
 make quality   # 15 checks -> reports/data_quality.md
 make clusters  # KMeans classification -> reports/clusters.{csv,md}
+make plots     # era curves + cluster scatters -> reports/figures/*.png
 make test      # pytest
 make clean     # remove the database and generated output
 ```
@@ -232,6 +235,23 @@ Scorers carry the highest true shooting and longest careers. Full report:
 offensive rebound extends a possession finished by a teammate — and produces
 impossible per-100 rates when applied to individuals.
 
+## Section 7: Figures and findings (`make plots`)
+
+[`src/make_plots.py`](src/make_plots.py) regenerates every chart in
+[`reports/figures/`](reports/figures/) straight from the database, so a figure
+can never disagree with the tables above ([`tests/test_plots.py`](tests/test_plots.py)
+pins the era extremes the charts claim).
+
+| Figure | Shows |
+|---|---|
+| `era_curves.png` | raw PTS/player-season vs PTS/36 vs scoring index, 1952-2017 |
+| `era_decades.png` | mean scoring index by decade (1960s 1.11, 2000s 0.91) |
+| `cluster_scatter_pts_ast.png` | ast/100 vs pts/100, coloured by cluster |
+| `cluster_scatter_trb_def.png` | defense vs rebounds per 100 possessions |
+
+The narrative summary of what the data says lives in
+[`reports/findings.md`](reports/findings.md).
+
 ---
 
 ## Limitations
@@ -257,7 +277,8 @@ impossible per-100 rates when applied to individuals.
 - **Phase 2 — era adjustment.** Done: per-36 and per-100-possession rates,
   scoring index, within-era z-scores, KMeans career clustering with k selection,
   seed-stability checks and 17 dedicated tests.
-- **Phase 3 — delivery.** Era curves, cluster scatter plots, and a findings memo.
+- **Phase 3 — delivery.** Done: era curves, cluster scatter plots (`make plots`)
+  and a findings memo (`reports/findings.md`).
 
 ---
 

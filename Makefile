@@ -2,9 +2,9 @@ PY := .venv/bin/python
 DB := data/nba.duckdb
 SOURCES := data/Seasons_Stats.csv data/Players.csv data/player_data.csv
 
-.PHONY: all setup db queries quality clusters test clean
+.PHONY: all setup db queries quality clusters plots test clean
 
-all: db queries quality clusters test
+all: db queries quality clusters plots test
 
 setup:
 	python3 -m venv .venv
@@ -25,9 +25,12 @@ quality: db
 clusters: db
 	$(PY) -m src.classify_clusters
 
+plots: db
+	$(PY) -m src.make_plots
+
 test: db
 	.venv/bin/pytest -q
 
 clean:
 	rm -f $(DB) $(DB).wal
-	rm -rf reports/queries .pytest_cache
+	rm -rf reports/queries reports/figures .pytest_cache
