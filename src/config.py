@@ -38,6 +38,13 @@ CLUSTER_STABILITY_SEEDS = (0, 7, 13, 42, 101)
 CLUSTER_OUTPUT = REPORTS_DIR / "clusters.csv"
 CLUSTER_REPORT = REPORTS_DIR / "clusters.md"
 
+# Phase 3 figures (committed, referenced from README.md).
+FIGURES_DIR = REPORTS_DIR / "figures"
+ERA_CURVES_PNG = FIGURES_DIR / "era_curves.png"
+ERA_DECADES_PNG = FIGURES_DIR / "era_decades.png"
+CLUSTER_SCATTER_PTS_AST_PNG = FIGURES_DIR / "cluster_scatter_pts_ast.png"
+CLUSTER_SCATTER_TRB_DEF_PNG = FIGURES_DIR / "cluster_scatter_trb_def.png"
+
 # Documented data defects that are known and tolerated, with the exact counts
 # observed in the shipped CSVs. A check that drifts from these numbers fails.
 KNOWN_NAME_COLLISIONS = 1
@@ -49,3 +56,4 @@ def ensure_dirs() -> None:
     """Create the output directories the pipeline writes into."""
     QUERY_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
