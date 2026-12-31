@@ -24,6 +24,19 @@ FIRST_SEASON = 1950
 LAST_SEASON = 2017
 ORB_FIRST_SEASON = 1974
 TOV_FIRST_SEASON = 1978
+# ORB needs 1974+, TOV needs 1978+; possessions therefore start in 1978.
+POSSESSION_FIRST_SEASON = TOV_FIRST_SEASON
+# Minutes below which a player-season is excluded from league rate baselines.
+MP_QUALIFYING = 200
+
+# Career clustering thresholds (see src/classify_clusters.py).
+CLUSTER_MIN_SEASONS = 3
+CLUSTER_MIN_MP = 3000
+CLUSTER_K_RANGE = (3, 7)
+CLUSTER_SEED = 42
+CLUSTER_STABILITY_SEEDS = (0, 7, 13, 42, 101)
+CLUSTER_OUTPUT = REPORTS_DIR / "clusters.csv"
+CLUSTER_REPORT = REPORTS_DIR / "clusters.md"
 
 # Documented data defects that are known and tolerated, with the exact counts
 # observed in the shipped CSVs. A check that drifts from these numbers fails.

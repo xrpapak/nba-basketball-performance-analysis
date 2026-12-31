@@ -87,6 +87,110 @@ SELECT
     SUM(G)   AS G
 FROM season_stats_team
 GROUP BY Player, Year, Tm;
+
+-- Era adjustment layer (Phase 2).
+--
+-- Per-36 rates cover the full 1950-2017 span. Player possessions used
+-- (FGA + 0.44*FTA + TOV) need TOV, so they exist only from 1978 onward.
+-- The Oliver team formula (minus ORB) is deliberately NOT used per player:
+-- an offensive rebound extends a possession finished by a teammate, so it
+-- belongs in the team denominator, not in an individual's usage.
+
+CREATE OR REPLACE VIEW player_rates AS
+SELECT
+    Player,
+    Year,
+    Tm,
+    Age,
+    Pos,
+    G,
+    MP,
+    PTS,
+    AST,
+    TRB,
+    STL,
+    BLK,
+    TOV,
+    ORB,
+    FGA,
+    FTA,
+    FG,
+    36.0 * PTS / MP AS pts_per_36,
+    36.0 * AST / MP AS ast_per_36,
+    36.0 * TRB / MP AS trb_per_36,
+    36.0 * STL / MP AS stl_per_36,
+    36.0 * BLK / MP AS blk_per_36,
+    36.0 * TOV / MP AS tov_per_36,
+    PTS / (2.0 * (FGA + 0.44 * FTA)) AS true_shooting,
+    CASE WHEN Year >= 1978 THEN
+        FGA + 0.44 * FTA + TOV
+    END AS player_poss
+FROM season_stats_team
+WHERE MP IS NOT NULL AND MP > 0 AND PTS IS NOT NULL;
+
+-- League baselines, only counting seasons that are meaningful per minute.
+CREATE OR REPLACE VIEW league_rates AS
+SELECT
+    Year,
+    AVG(pts_per_36) AS lg_pts_per_36,
+    STDDEV(pts_per_36) AS lg_pts_per_36_sd,
+    AVG(ast_per_36) AS lg_ast_per_36,
+    STDDEV(ast_per_36) AS lg_ast_per_36_sd,
+    AVG(trb_per_36) AS lg_trb_per_36,
+    STDDEV(trb_per_36) AS lg_trb_per_36_sd
+FROM player_rates
+WHERE MP >= 200
+GROUP BY Year;
+
+CREATE OR REPLACE VIEW season_era_index AS
+SELECT
+    Year,
+    lg_pts_per_36,
+    lg_pts_per_36 / AVG(lg_pts_per_36) OVER () AS scoring_index,
+    lg_ast_per_36,
+    lg_trb_per_36
+FROM league_rates;
+
+-- Per-36 rates with the season mean removed and scaled by its SD: players from
+-- different eras become comparable on the same numerical footing.
+CREATE OR REPLACE VIEW player_era_adjusted AS
+SELECT
+    r.*,
+    ROUND((r.pts_per_36 - l.lg_pts_per_36) / l.lg_pts_per_36_sd, 3) AS pts_36_z,
+    ROUND((r.ast_per_36 - l.lg_ast_per_36) / l.lg_ast_per_36_sd, 3) AS ast_36_z,
+    ROUND((r.trb_per_36 - l.lg_trb_per_36) / l.lg_trb_per_36_sd, 3) AS trb_36_z
+FROM player_rates r
+JOIN league_rates l USING (Year);
+
+-- Career aggregation on the possession-complete window (1978-2017). Rates are
+-- computed from career sums, so heavy seasons weight the career rate properly.
+-- The eligibility filters (3+ seasons, 3000+ career MP) keep low-minute bench
+-- noise out of the cluster space.
+CREATE OR REPLACE VIEW career_rates AS
+SELECT
+    Player,
+    MIN(Year) AS first_year,
+    MAX(Year) AS last_year,
+    COUNT(*) AS seasons,
+    SUM(MP) AS career_mp,
+    SUM(PTS) AS career_pts,
+    SUM(player_poss) AS career_poss,
+    100.0 * SUM(PTS) / SUM(player_poss) AS pts_per_100_poss,
+    100.0 * SUM(AST) / SUM(player_poss) AS ast_per_100_poss,
+    100.0 * SUM(TRB) / SUM(player_poss) AS trb_per_100_poss,
+    100.0 * SUM(STL + BLK) / SUM(player_poss) AS defense_per_100_poss,
+    100.0 * SUM(TOV) / SUM(player_poss) AS tov_per_100_poss,
+    SUM(PTS) / (2.0 * (SUM(FGA) + 0.44 * SUM(FTA))) AS career_ts,
+    AVG(pts_per_36) AS career_pts_per_36,
+    AVG(pts_36_z) AS career_pts_36_z,
+    AVG(ast_36_z) AS career_ast_36_z,
+    AVG(trb_36_z) AS career_trb_36_z
+FROM player_era_adjusted
+WHERE Year >= 1978
+GROUP BY Player
+HAVING COUNT(*) >= 3
+   AND SUM(MP) >= 3000
+   AND COUNT(*) = COUNT(player_poss);
 """
 
 

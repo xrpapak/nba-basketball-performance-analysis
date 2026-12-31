@@ -96,6 +96,22 @@ Dropped at build time: `blanl` and `blank2` (100% empty helper columns).
 | `season_stats_team` | `season_stats` where `Tm <> 'TOT'`. Use for any stat aggregation. |
 | `season_stats_tot` | `season_stats` where `Tm = 'TOT'`. Season totals for traded players. |
 | `player_season` | `season_stats_team` aggregated to one row per player-season-team. |
+| `player_rates` | Per-36 rates per player-season (from `season_stats_team`, MP > 0). `true_shooting` available 1950+. `player_poss` (FGA + 0.44·FTA + TOV) from 1978. |
+| `league_rates` | Season means/SDs of the per-36 rates over qualifying player-seasons (MP ≥ 200). |
+| `season_era_index` | `league_rates` plus `scoring_index`: season league-mean per-36 divided by the full-era mean. |
+| `player_era_adjusted` | `player_rates` with within-season z-scores of per-36 PTS/AST/TRB (`pts_36_z`, `ast_36_z`, `trb_36_z`). |
+| `career_rates` | Career per-100-possession rates (1978–2017), players with 3+ seasons and 3,000+ career MP. 1,387 players. |
+
+`player_poss` uses the per-player formula **FGA + 0.44·FTA + TOV** (possessions
+*used*). The Oliver formula (which also subtracts ORB) is a team-level identity
+and must not be used per player: an offensive rebound extends a possession
+finished by a teammate, so subtracting ORB from an individual denominator
+collapses it for low-usage rebounders and yields impossible per-100 rates.
+
+## Name convention
+
+Hall of Fame players carry a trailing `*` in `Player` in both `season_stats`
+and `players` (127 names, consistent across the tables, so they join cleanly).
 
 ## Known limitations
 
