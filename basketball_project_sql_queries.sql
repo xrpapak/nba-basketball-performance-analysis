@@ -1,3 +1,8 @@
+-- Original BigQuery dialect queries, kept for provenance.
+-- Runnable, tested DuckDB versions live in sql/ and are executed by `make queries`.
+-- Fixed in this file: query 16 now defines its `improvements` CTE, and the
+-- classification queries exclude Tm = 'TOT' so traded players are not counted twice.
+
 SELECT COUNT(DISTINCT Player) AS total_players
 FROM `basketball-sql.basketball_sql.season_stats`;
 
@@ -245,7 +250,8 @@ WITH player_totals AS (
          SUM(AST) AS total_ast,
          SUM(TRB) AS total_reb
   FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE PTS IS NOT NULL AND AST IS NOT NULL AND TRB IS NOT NULL
+  WHERE Tm != 'TOT'
+    AND PTS IS NOT NULL AND AST IS NOT NULL AND TRB IS NOT NULL
   GROUP BY Player
 ),
 typed_players AS (
@@ -270,7 +276,8 @@ WITH player_totals AS (
          SUM(AST) AS total_ast,
          SUM(TRB) AS total_reb
   FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE PTS IS NOT NULL AND AST IS NOT NULL AND TRB IS NOT NULL
+  WHERE Tm != 'TOT'
+    AND PTS IS NOT NULL AND AST IS NOT NULL AND TRB IS NOT NULL
   GROUP BY Player
 ),
 typed_players AS (

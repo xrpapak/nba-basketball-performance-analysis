@@ -1,357 +1,210 @@
 # Basketball Player & Team Performance Analysis
 
 ## Project Overview
-This project explores historical basketball data using only SQL to uncover insights about player performance, consistency, team scoring dynamics, and player classification. The objective is to demonstrate both advanced SQL skills and analytical thinking through meaningful patterns and data-driven storytelling.
 
-All queries were executed in **Google BigQuery**, and the dataset includes career and seasonal stats for over 3,900 players.
+This project explores historical basketball data to uncover insights about player
+performance, consistency, team scoring dynamics, and player classification. The
+objective is to demonstrate both advanced SQL skills and analytical thinking
+through meaningful patterns and data-driven storytelling.
+
+The dataset covers **24,624 player-seasons** across **3,921 players** from
+**1950 to 2017**.
+
+Originally a set of BigQuery queries, the project now runs end to end on a local
+machine with no cloud account: DuckDB builds the database from the raw CSVs, the
+queries execute against it, and a data quality suite guards every number that
+gets published.
 
 ---
 
-## Dataset Tables
-- `players`: Player-level information (height, weight, birth year, etc.)
-- `season_stats`: Player performance per season (PTS, AST, TRB, etc.)
+## Repository structure
 
----
-
-## Section 1: Basic SQL Exploration
-
-### 1. How many unique players exist in the dataset?
-```sql
-SELECT COUNT(DISTINCT Player) AS total_players
-FROM `basketball-sql.basketball_sql.season_stats`;
 ```
-**Insight:** 3,921 unique players have participated in the league.
-
----
-
-### 2. Top 10 scoring seasons by average points per player
-```sql
-SELECT Year, ROUND(AVG(PTS), 2) AS avg_points_per_player
-FROM `basketball-sql.basketball_sql.season_stats`
-WHERE PTS IS NOT NULL
-GROUP BY Year
-ORDER BY avg_points_per_player DESC
-LIMIT 10;
+.
+├── data/
+│   ├── Seasons_Stats.csv        raw player-season stats
+│   ├── Players.csv              player dimension
+│   ├── player_data.csv          career span and college
+│   └── data_dictionary.md       every column, type and null rate
+├── sql/                         runnable DuckDB queries, 5 sections
+│   ├── 01_basic_exploration.sql
+│   ├── 02_window_functions.sql
+│   ├── 03_team_scoring.sql
+│   ├── 04_advanced_analysis.sql
+│   └── 05_player_classification.sql
+├── src/
+│   ├── config.py                paths and documented constants
+│   ├── build_db.py              CSV -> DuckDB, with cleaning
+│   ├── quality_checks.py        15 data quality assertions
+│   └── run_queries.py           executes sql/ and writes CSV output
+├── tests/                       pytest suite, 31 tests
+├── reports/                     generated quality report and query output
+├── basketball_project_sql_queries.sql   original BigQuery dialect, for provenance
+├── Makefile
+└── requirements.txt
 ```
-**Insight:** The 1960s were a golden era for scoring, with multiple seasons averaging over 700 points per player.
 
 ---
 
-### 3. Most frequent team appearances
-```sql
-SELECT Tm AS team, COUNT(*) AS appearances
-FROM `basketball-sql.basketball_sql.season_stats`
-GROUP BY team
-ORDER BY appearances DESC
-LIMIT 10;
+## Quickstart
+
+```bash
+make setup     # create .venv and install duckdb, pandas, pytest
+make all       # build the database, run the queries, check quality, run tests
 ```
-**Insight:** Team "TOT" (Total) represents combined stats from players who switched teams mid-season. NYK (Knicks), BOS (Celtics), and DET (Pistons) lead in frequency.
 
----
+Individual steps:
 
-### 4. How many players played more than 10 seasons?
-```sql
-SELECT COUNT(*) AS veteran_players
-FROM (
-  SELECT Player, COUNT(DISTINCT Year) AS active_seasons
-  FROM `basketball-sql.basketball_sql.season_stats`
-  GROUP BY Player
-  HAVING active_seasons > 10
-);
+```bash
+make db        # data/nba.duckdb from the three CSVs
+make queries   # every statement in sql/ -> reports/queries/*.csv
+make quality   # 15 checks -> reports/data_quality.md
+make test      # pytest
+make clean     # remove the database and generated output
 ```
-**Insight:** 620 players had long careers, proving endurance and impact.
+
+`make all` is the single command to verify the project from a clean checkout.
 
 ---
 
-### 5. Average age in the first season
-```sql
-WITH first_appearance AS (
-  SELECT Player, MIN(Year) AS first_year
-  FROM `basketball-sql.basketball_sql.season_stats`
-  GROUP BY Player
-),
-joined AS (
-  SELECT f.Player, f.first_year, p.born
-  FROM first_appearance f
-  JOIN `basketball-sql.basketball_sql.players` p ON f.Player = p.Player
-  WHERE p.born IS NOT NULL
-)
-SELECT ROUND(AVG(first_year - CAST(born AS INT64)), 2) AS avg_age_first_season
-FROM joined;
-```
-**Insight:** Players debut at an average age of **24.95** years.
+## Dataset
+
+| Table | Rows | Grain |
+|---|---|---|
+| `season_stats` | 24,624 | one player per season per team |
+| `players` | 3,922 | one row per player |
+| `player_data` | 4,550 | one row per player, career span |
+
+`season_stats` carries a `Tm = 'TOT'` row for players who changed teams
+mid-season, holding their season total. Aggregating raw stats without excluding
+`TOT` double counts those players. The `season_stats_team` view excludes them.
+
+Full column documentation is in [`data/data_dictionary.md`](data/data_dictionary.md).
 
 ---
 
-## Section 2: Player Performance with Window Functions
+## Data quality
 
-### 6. Rolling average (last 3 seasons) of player points
-```sql
-SELECT Player, Year, PTS,
-  ROUND(AVG(PTS) OVER (PARTITION BY Player ORDER BY Year ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS rolling_avg_pts
-FROM `basketball-sql.basketball_sql.season_stats`
-WHERE PTS IS NOT NULL
-ORDER BY Player, Year;
-```
-**Insight:** This helps track momentum or decline per player over time.
+`make quality` runs 15 assertions and writes
+[`reports/data_quality.md`](reports/data_quality.md). Ten are hard errors that
+must be zero; five are pinned warnings for defects that exist in the source data
+and are documented rather than hidden.
 
----
+| Check | Severity | Result |
+|---|---|---|
+| no blank rows, unique row key, season range 1950–2017 | error | pass |
+| no negative stats, FG ≤ FGA, FT ≤ FTA, 3P ≤ FG, TRB = ORB + DRB | error | pass |
+| every season row has a player row | error | pass |
+| `(Year, Player, Tm)` uniqueness | warning | 1 collision |
+| TOT equals sum of team rows | warning | 4 violations |
+| TOT rows with no team rows | warning | 34 rows |
+| `ORB` / `TOV` coverage start | warning | 1974 / 1978 |
 
-### 7. Top scorers per season (ranked)
-```sql
-SELECT Year, Player, PTS,
-  RANK() OVER (PARTITION BY Year ORDER BY PTS DESC) AS season_rank
-FROM `basketball-sql.basketball_sql.season_stats`
-WHERE PTS IS NOT NULL
-ORDER BY Year, season_rank;
-```
-**Insight:** Reveals year-by-year dominance.
+**The name collision.** `(Year, Player, Tm)` is not a unique key. Two different
+players named Charles Jones played for WSB in 1989, aged 31 and 27. Any grouping
+by `Player` alone merges them, and that single collision is the cause of all four
+TOT consistency violations.
 
----
-
-### 8. Career total points per player
-```sql
-SELECT Player, SUM(PTS) AS total_points
-FROM `basketball-sql.basketball_sql.season_stats`
-WHERE PTS IS NOT NULL
-GROUP BY Player
-ORDER BY total_points DESC
-LIMIT 10;
-```
-**Insight:** Kareem Abdul-Jabbar, Karl Malone, and Wilt Chamberlain lead all-time scoring.
+**The coverage gap.** `ORB` is only recorded from 1974 and `TOV` from 1978, so
+possession-based metrics cannot be computed before those seasons.
 
 ---
 
-### 9. Players who ranked top 3 in scoring multiple times
-```sql
-WITH ranked AS (
-  SELECT Year, Player, PTS,
-    RANK() OVER (PARTITION BY Year ORDER BY PTS DESC) AS season_rank
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE PTS IS NOT NULL
-)
-SELECT Player, COUNT(*) AS top_3_appearances
-FROM ranked
-WHERE season_rank <= 3
-GROUP BY Player
-ORDER BY top_3_appearances DESC
-LIMIT 10;
-```
-**Insight:** Michael Jordan and Karl Malone were top 3 scorers in 11 seasons each.
+## Section 1: Basic SQL exploration
+
+[`sql/01_basic_exploration.sql`](sql/01_basic_exploration.sql)
+
+1. **How many unique players exist?** 3,921.
+2. **Top 10 scoring seasons by average points per player.** The 1960s dominate on
+   raw points. See the limitations section: most of that gap is minutes and pace,
+   not scoring rate.
+3. **Most frequent team appearances.** `TOT` leads, then NYK, BOS and DET.
+4. **How many players played more than 10 seasons?** 620.
+5. **Average age in the first season.** 24.95 years.
+
+## Section 2: Player performance with window functions
+
+[`sql/02_window_functions.sql`](sql/02_window_functions.sql)
+
+6. **Rolling 3-season average of points**, to track momentum and decline.
+7. **Top scorers per season**, ranked with `RANK()`.
+8. **Career total points.** Kareem Abdul-Jabbar, Karl Malone and Wilt Chamberlain
+   lead all-time scoring.
+9. **Players who ranked top 3 in scoring multiple times.** Michael Jordan and Karl
+   Malone, 11 seasons each.
+
+## Section 3: Team-level scoring insights
+
+[`sql/03_team_scoring.sql`](sql/03_team_scoring.sql)
+
+10. **Highest team scoring totals in a single season.** The 1980s Denver Nuggets.
+11. **Team scoring productivity by decade**, highlighting dynasties per era.
+12. **Highest share of team points by one player.** Wilt Chamberlain 1962 (40.2%)
+    and Michael Jordan 1987 (35.4%) carried historically heavy loads.
+13. **Most balanced teams**, smallest gap between first and second scorer.
+
+## Section 4: Advanced analytical queries
+
+[`sql/04_advanced_analysis.sql`](sql/04_advanced_analysis.sql)
+
+14. **Most consistent scorers**, lowest coefficient of variation over 5+ seasons.
+15. **Biggest season-to-season scoring improvement.**
+16. **Biggest season-to-season scoring decline.** Injury and retirement seasons
+    dominate: Larry Bird 1989, Michael Jordan 1995, Kobe Bryant 2014.
+17. **Best rookie scoring seasons.** Wilt Chamberlain's debut.
+18. **All-time impact** as PTS + AST + TRB. Wilt Chamberlain leads.
+
+## Section 5: Player classification
+
+[`sql/05_player_classification.sql`](sql/05_player_classification.sql)
+
+19. **Classify players** as Scorer, Playmaker, Rebounder, All-Arounder or Role
+    Player.
+
+| Type | Players |
+|---|---|
+| Role Player | 3,765 |
+| All-Arounder | 28 |
+| Playmaker | 11 |
+| Rebounder | 10 |
+| Scorer | 4 |
+
+Only 28 All-Arounders and 4 pure Scorers emerged from 3,818 classified players.
+
+> **Corrected.** Earlier versions of this README reported 33 All-Arounders and 5
+> Scorers. That count included `Tm = 'TOT'` rows, so players who changed teams
+> mid-season were counted twice. Excluding TOT gives 28 and 4. The regression is
+> pinned by `tests/test_queries.py::test_classification_with_tot_would_double_count`.
 
 ---
 
-## Section 3: Team-Level Scoring Insights
+## Limitations
 
-### 10. Highest team scoring totals in a single season
-```sql
-SELECT Year, Tm AS team, ROUND(SUM(PTS), 2) AS total_team_points
-FROM `basketball-sql.basketball_sql.season_stats`
-WHERE Tm != 'TOT' AND PTS IS NOT NULL
-GROUP BY Year, team
-ORDER BY total_team_points DESC
-LIMIT 10;
-```
-**Insight:** The Denver Nuggets in the 1980s had the most explosive scoring seasons.
+- **Raw counting stats are not era-comparable.** Average points per player-season
+  falls from 682 in the 1960s to 443 in the 2010s, a 35% drop. But points per 36
+  minutes only fall from 15.68 to 13.17 (16%), and mean minutes fall from 1,438 to
+  1,073 (25%). Most of the apparent scoring decline is fewer minutes and fewer
+  possessions, not worse scoring. Any ranking built on raw totals inherits this
+  bias.
+- **The classification thresholds are arbitrary.** Hard-coded cutoffs put 98.6% of
+  players in "Role Player", which makes the label uninformative.
+- **Possession metrics stop at 1974/1978** because `ORB` and `TOV` are missing
+  before then.
+- **Name-based identity is unsafe** for the one documented collision.
 
----
+## Roadmap
 
-### 11. Team scoring productivity by decade
-```sql
-WITH decade_stats AS (
-  SELECT Tm AS team, FLOOR(Year / 10) * 10 AS decade, ROUND(SUM(PTS), 2) AS total_points
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE Tm != 'TOT' AND PTS IS NOT NULL
-  GROUP BY team, decade
-)
-SELECT *
-FROM decade_stats
-ORDER BY decade, total_points DESC;
-```
-**Insight:** Highlights dynasties and teams that led their eras.
+- **Phase 2 — era adjustment.** Per-36 and per-100-possession rates, season-index
+  normalisation, within-era z-scores, and KMeans clustering to replace the
+  hard-coded classification thresholds.
+- **Phase 3 — delivery.** Era curves, cluster scatter plots, and a findings memo.
 
 ---
 
-### 12. Players who contributed the highest % of team points
-```sql
-WITH team_totals AS (
-  SELECT Year, Tm AS team, SUM(PTS) AS team_pts
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE Tm != 'TOT' AND PTS IS NOT NULL
-  GROUP BY Year, team
-),
-top_scorers AS (
-  SELECT Year, Tm AS team, Player, MAX(PTS) AS top_player_pts
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE Tm != 'TOT' AND PTS IS NOT NULL
-  GROUP BY Year, team, Player
-),
-joined AS (
-  SELECT t.Year, t.team, s.Player, s.top_player_pts, t.team_pts,
-    ROUND(100 * s.top_player_pts / t.team_pts, 2) AS pct_of_team_score
-  FROM team_totals t
-  JOIN top_scorers s ON t.Year = s.Year AND t.team = s.team
-)
-SELECT *
-FROM joined
-ORDER BY pct_of_team_score DESC
-LIMIT 10;
-```
-**Insight:** Wilt Chamberlain and Michael Jordan carried a historically high scoring load.
+## Author
 
----
-
-### 13. Most balanced teams: smallest gap between 1st & 2nd scorers
-```sql
-WITH team_players AS (
-  SELECT Year, Tm AS team, Player, PTS,
-    RANK() OVER (PARTITION BY Year, Tm ORDER BY PTS DESC) AS rank
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE Tm != 'TOT' AND PTS IS NOT NULL
-),
-filtered AS (
-  SELECT Year, team,
-    MAX(CASE WHEN rank = 1 THEN PTS END) AS top1,
-    MAX(CASE WHEN rank = 2 THEN PTS END) AS top2
-  FROM team_players
-  WHERE rank <= 2
-  GROUP BY Year, team
-)
-SELECT Year, team, top1, top2,
-  ROUND(top1 - top2, 2) AS diff
-FROM filtered
-WHERE top2 IS NOT NULL
-ORDER BY diff ASC
-LIMIT 10;
-```
-**Insight:** Some teams, like MEM 2013, had scoring duos nearly identical in output.
-
----
-
-## Section 4: Advanced Analytical Queries
-
-### 14. Most consistent scorers (low standard deviation in PTS)
-```sql
-WITH player_pts_stddev AS (
-  SELECT Player, COUNT(*) AS seasons_played, ROUND(AVG(PTS), 2) AS avg_pts,
-    ROUND(STDDEV(PTS), 2) AS std_dev_pts
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE PTS IS NOT NULL
-  GROUP BY Player
-  HAVING seasons_played >= 5
-)
-SELECT Player, seasons_played, avg_pts, std_dev_pts,
-  ROUND(std_dev_pts / avg_pts, 2) AS consistency_ratio
-FROM player_pts_stddev
-ORDER BY consistency_ratio ASC
-LIMIT 10;
-```
-**Insight:** LeBron James is among the most consistent scorers across long careers.
-
----
-
-### 15. Biggest season-to-season improvement in scoring
-```sql
-WITH player_year_pts AS (
-  SELECT Player, Year, PTS, LAG(PTS) OVER (PARTITION BY Player ORDER BY Year) AS prev_pts
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE PTS IS NOT NULL
-),
-improvements AS (
-  SELECT Player, Year, PTS, prev_pts, PTS - prev_pts AS pts_diff
-  FROM player_year_pts
-  WHERE prev_pts IS NOT NULL
-)
-SELECT Player, Year, PTS, prev_pts, pts_diff
-FROM improvements
-ORDER BY pts_diff DESC
-LIMIT 10;
-```
-**Insight:** Michael Jordan and Charlie Scott had explosive breakout seasons.
-
----
-
-### 16. Biggest season-to-season scoring decline
-```sql
-SELECT Player, Year, PTS, prev_pts, pts_diff
-FROM improvements
-ORDER BY pts_diff ASC
-LIMIT 10;
-```
-**Insight:** Retirement, injury, or role change sharply affected player output.
-
----
-
-### 17. Best rookie scoring seasons (first year only)
-```sql
-WITH first_season AS (
-  SELECT Player, MIN(Year) AS first_year
-  FROM `basketball-sql.basketball_sql.season_stats`
-  GROUP BY Player
-),
-rookie_stats AS (
-  SELECT s.Player, s.Year, s.PTS
-  FROM `basketball-sql.basketball_sql.season_stats` s
-  JOIN first_season f ON s.Player = f.Player AND s.Year = f.first_year
-  WHERE s.PTS IS NOT NULL
-)
-SELECT *
-FROM rookie_stats
-ORDER BY PTS DESC
-LIMIT 10;
-```
-**Insight:** Wilt Chamberlain had one of the greatest rookie seasons in history.
-
----
-
-### 18. All-time impact (PTS + AST + TRB)
-```sql
-SELECT Player, SUM(PTS) AS total_pts, SUM(AST) AS total_ast, SUM(TRB) AS total_reb,
-  SUM(PTS + AST + TRB) AS total_contribution
-FROM `basketball-sql.basketball_sql.season_stats`
-WHERE PTS IS NOT NULL AND AST IS NOT NULL AND TRB IS NOT NULL
-GROUP BY Player
-ORDER BY total_contribution DESC
-LIMIT 10;
-```
-**Insight:** Wilt Chamberlain leads in combined contribution across three categories.
-
----
-
-## Section 5: Player Classification (Type)
-
-### 19. Categorize players into "Scorer", "Playmaker", "Rebounder", "All-Arounder", or "Role Player"
-```sql
-WITH player_totals AS (
-  SELECT Player, SUM(PTS) AS total_pts, SUM(AST) AS total_ast, SUM(TRB) AS total_reb
-  FROM `basketball-sql.basketball_sql.season_stats`
-  WHERE PTS IS NOT NULL AND AST IS NOT NULL AND TRB IS NOT NULL
-  GROUP BY Player
-),
-typed_players AS (
-  SELECT *,
-    CASE
-      WHEN total_pts >= 20000 AND total_ast < 5000 AND total_reb < 5000 THEN 'Scorer'
-      WHEN total_ast >= 6000 AND total_pts < 15000 AND total_reb < 5000 THEN 'Playmaker'
-      WHEN total_reb >= 10000 AND total_pts < 15000 AND total_ast < 3000 THEN 'Rebounder'
-      WHEN total_pts >= 15000 AND total_ast >= 4000 AND total_reb >= 5000 THEN 'All-Arounder'
-      ELSE 'Role Player'
-    END AS player_type
-  FROM player_totals
-)
-SELECT player_type, COUNT(*) AS count_players
-FROM typed_players
-GROUP BY player_type
-ORDER BY count_players DESC;
-```
-**Insight:** Only 33 All-Arounders and 5 pure Scorers emerged from nearly 4,000 players, proving how rare it is to dominate across categories.
-
----
-
-## Final Thoughts
-This project illustrates how pure SQL (when combined with strategic analysis) can powerfully uncover stories hidden in data. It’s also an example of using data contextually: not just querying for numbers, but explaining what those numbers **mean**.
-
----
-
-## 📅 Author
 Christos Papakostas
+
+## License
+
+MIT, see [LICENSE](LICENSE).
