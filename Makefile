@@ -2,9 +2,9 @@ PY := .venv/bin/python
 DB := data/nba.duckdb
 SOURCES := data/Seasons_Stats.csv data/Players.csv data/player_data.csv
 
-.PHONY: all setup db queries quality clusters plots dashboard test clean
+.PHONY: all setup db queries quality clusters plots aging dashboard test clean
 
-all: db queries quality clusters plots test
+all: db queries quality clusters plots aging test
 
 setup:
 	python3 -m venv .venv
@@ -27,6 +27,9 @@ clusters: db
 
 plots: db
 	$(PY) -m src.make_plots
+
+aging: db
+	$(PY) -m src.aging_curves
 
 dashboard: db
 	.venv/bin/streamlit run dashboard/app.py

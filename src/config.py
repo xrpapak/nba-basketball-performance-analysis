@@ -45,6 +45,15 @@ ERA_DECADES_PNG = FIGURES_DIR / "era_decades.png"
 CLUSTER_SCATTER_PTS_AST_PNG = FIGURES_DIR / "cluster_scatter_pts_ast.png"
 CLUSTER_SCATTER_TRB_DEF_PNG = FIGURES_DIR / "cluster_scatter_trb_def.png"
 
+# Aging curves (Phase 5). Age is present on 99.97% of player-seasons, so the
+# curve is built from consecutive-season pairs inside the clustered cohort.
+AGING_MIN_MP = 200
+# Minimum consecutive-season pairs behind an age point before it is plotted.
+AGING_MIN_PAIRS = 25
+AGING_ANCHOR_AGE = 20
+AGING_PNG = FIGURES_DIR / "aging_curves.png"
+AGING_REPORT = REPORTS_DIR / "aging_curves.md"
+
 # Documented data defects that are known and tolerated, with the exact counts
 # observed in the shipped CSVs. A check that drifts from these numbers fails.
 KNOWN_NAME_COLLISIONS = 1

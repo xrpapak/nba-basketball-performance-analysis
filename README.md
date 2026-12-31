@@ -57,10 +57,11 @@ This repo builds the full machinery around one answer:
 │   ├── run_queries.py           executes sql/ and writes CSV output
 │   ├── classify_clusters.py     KMeans career clustering (Phase 2)
 │   ├── make_plots.py            era curves + cluster scatters (Phase 3)
+│   ├── aging_curves.py          delta-method aging curves (Phase 5)
 │   └── dashboard_data.py        dashboard data layer (no Streamlit import)
 ├── dashboard/
 │   └── app.py                   Streamlit + Plotly interactive dashboard
-├── tests/                       pytest suite, 68 tests
+├── tests/                       pytest suite, 78 tests
 ├── reports/                     quality + cluster reports, findings memo,
 │                                figures/ (PNG charts), queries/ (generated)
 ├── basketball_project_sql_queries.sql   original BigQuery dialect, for provenance
@@ -85,6 +86,7 @@ make queries   # every statement in sql/ -> reports/queries/*.csv
 make quality   # 15 checks -> reports/data_quality.md
 make clusters  # KMeans classification -> reports/clusters.{csv,md}
 make plots     # era curves + cluster scatters -> reports/figures/*.png
+make aging     # aging curves by archetype -> reports/aging_curves.md
 make dashboard # Streamlit + Plotly dashboard at localhost:8501
 make test      # pytest
 make clean     # remove the database and generated output
@@ -306,6 +308,34 @@ make dashboard   # http://localhost:8501
 
 ---
 
+## Section 9: Aging curves by archetype (`make aging`)
+
+[`src/aging_curves.py`](src/aging_curves.py) · [`reports/aging_curves.md`](reports/aging_curves.md)
+
+When does each kind of player peak, and how fast does he fall? The naive answer
+is a cross-sectional mean by age, and it is wrong at the young end: at 20–21 only
+exceptional players earn 200+ minutes, so selection lifts the mean, not talent.
+
+The **delta method** removes that bias. For every player with two consecutive
+seasons, the change in era-adjusted PTS/36 from age *a* to *a+1* is averaged by
+age — each player is his own control. Cumulating those deltas from age 20 gives
+the curve; its maximum is the peak age.
+
+![Aging curves](reports/figures/aging_curves.png)
+
+| Archetype | Peak age | Peak (SD) | Decline SD/year after peak | Pairs |
+|---|---|---|---|---|
+| Rebounder | 21 | +0.200 | −0.107 | 2,194 |
+| Playmaker | 24 | +0.729 | −0.124 | 2,261 |
+| Scorer | 24 | +0.887 | −0.172 | 5,960 |
+
+Rebounders peak earliest and flattest: rebounding is the least skill-dependent
+box-score skill, so it arrives with the body and leaves slowly. Scorers reach the
+highest level and fall fastest (−0.172 SD/year), which is why the league's
+age-30 scorer is usually a different player than its age-24 scorer.
+
+---
+
 ## Limitations
 
 - **Raw counting stats are not era-comparable.** Average points per player-season
@@ -333,6 +363,8 @@ make dashboard   # http://localhost:8501
   and a findings memo (`reports/findings.md`).
 - **Phase 4 — interactive.** Done: Streamlit + Plotly dashboard (`make dashboard`)
   with era, player, archetype and data-quality views.
+- **Phase 5 — aging.** Done: delta-method aging curves per archetype
+  (`make aging`), with the cross-sectional bias shown beside them.
 
 ---
 
