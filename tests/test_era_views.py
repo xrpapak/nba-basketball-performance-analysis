@@ -73,6 +73,53 @@ def test_cohort_eligibility(con):
     assert counts[2] >= 3000
 
 
+def test_career_pts_per_36_is_minutes_weighted(con):
+    """A 200-minute stint must not weigh the same as a 3,000-minute season.
+
+    The old AVG(pts_per_36) understated traded players by about a point per 36
+    (Chris Webber 18.88 vs 20.05, Kevin Garnett 17.48 vs 18.62).
+    """
+    rows = con.execute(
+        """
+        SELECT Player, career_pts_per_36, 36.0 * career_pts / career_mp AS weighted
+        FROM career_rates
+        WHERE Player IN ('Chris Webber', 'Kevin Garnett', 'Shaquille O''Neal*')
+        """
+    ).fetchall()
+    assert len(rows) == 3
+    for _player, stored, weighted in rows:
+        assert stored == pytest.approx(weighted, rel=1e-9)
+
+    webber = con.execute(
+        "SELECT career_pts_per_36 FROM career_rates WHERE Player = 'Chris Webber'"
+    ).fetchone()[0]
+    assert webber == pytest.approx(20.05, abs=0.01)
+
+
+def test_career_z_scores_are_minutes_weighted(con):
+    """Same rule for the era-adjusted career z-scores."""
+    row = con.execute(
+        """
+        SELECT c.career_pts_36_z,
+               SUM(p.pts_36_z * p.MP) / SUM(p.MP) AS weighted
+        FROM career_rates c
+        JOIN player_era_adjusted p USING (Player)
+        WHERE c.Player = 'Chris Webber' AND p.Year >= 1978
+        GROUP BY c.career_pts_36_z
+        """
+    ).fetchone()
+    assert row[0] == pytest.approx(row[1], rel=1e-9)
+
+
+def test_cluster_features_are_unaffected_by_the_weighting_fix(con):
+    """The six cluster features are already sum-based, so k and counts hold."""
+    from src.classify_clusters import fit, load_cohort
+
+    cohort = fit(load_cohort(con))[0]
+    counts = cohort["cluster_name"].value_counts().to_dict()
+    assert counts == {"Scorer": 751, "Playmaker": 323, "Rebounder": 313}
+
+
 def test_assist_leader_sane(con):
     row = con.execute(
         """

@@ -28,7 +28,7 @@ This repo builds the full machinery around one answer:
   era adjustment; then KMeans clustering with silhouette k-selection, seed
   stability checks, and named, human-readable archetypes.
 - **The delivery** — a findings memo and four figures regenerated from the
-  database, with the key claims pinned by tests. 81 tests total.
+  database, with the key claims pinned by tests. 84 tests total.
 
 `make all` runs every step end to end from a clean checkout.
 
@@ -61,7 +61,7 @@ This repo builds the full machinery around one answer:
 │   └── dashboard_data.py        dashboard data layer (no Streamlit import)
 ├── dashboard/
 │   └── app.py                   Streamlit + Plotly interactive dashboard
-├── tests/                       pytest suite, 81 tests
+├── tests/                       pytest suite, 84 tests
 ├── reports/                     quality + cluster reports, findings memo,
 │                                figures/ (PNG charts), queries/ (generated)
 ├── basketball_project_sql_queries.sql   original BigQuery dialect, for provenance

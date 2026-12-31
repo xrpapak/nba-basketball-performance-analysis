@@ -181,10 +181,13 @@ SELECT
     100.0 * SUM(STL + BLK) / SUM(player_poss) AS defense_per_100_poss,
     100.0 * SUM(TOV) / SUM(player_poss) AS tov_per_100_poss,
     SUM(PTS) / (2.0 * (SUM(FGA) + 0.44 * SUM(FTA))) AS career_ts,
-    AVG(pts_per_36) AS career_pts_per_36,
-    AVG(pts_36_z) AS career_pts_36_z,
-    AVG(ast_36_z) AS career_ast_36_z,
-    AVG(trb_36_z) AS career_trb_36_z
+    -- Minutes-weighted, not a mean of per-season rates: a 200-minute stint must
+    -- not weigh the same as a 3,000-minute season. AVG(pts_per_36) understated
+    -- traded players by ~1 point per 36 (Chris Webber 18.88 vs 20.05).
+    36.0 * SUM(PTS) / SUM(MP) AS career_pts_per_36,
+    SUM(pts_36_z * MP) / SUM(MP) AS career_pts_36_z,
+    SUM(ast_36_z * MP) / SUM(MP) AS career_ast_36_z,
+    SUM(trb_36_z * MP) / SUM(MP) AS career_trb_36_z
 FROM player_era_adjusted
 WHERE Year >= 1978
 GROUP BY Player
