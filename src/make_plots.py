@@ -36,13 +36,13 @@ from src.config import (  # noqa: E402
     ensure_dirs,
 )
 
-PLOT_STYLE = {"figure.dpi": 130, "axes.spines.top": False,
-              "axes.spines.right": False}
+PLOT_STYLE = {"figure.dpi": 150, "axes.spines.top": False,
+              "axes.spines.right": False, "font.size": 10}
 
-# Repaint the landmark players on both scatters with the same colour per
-# cluster, so a reader can follow a player between the two projections.
-CLUSTER_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
-                  "#8c564b", "#e377c2"]
+# Cluster identity colours, reused across both scatters so a reader can
+# follow a cluster between the two projections. Muted, print-safe palette.
+CLUSTER_COLORS = ["#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3",
+                  "#937860", "#DA8BC3"]
 
 
 def _era_frames(con: duckdb.DuckDBPyConnection) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -90,30 +90,64 @@ def _era_frames(con: duckdb.DuckDBPyConnection) -> tuple[pd.DataFrame, pd.DataFr
 
 
 def plot_era_curves(season: pd.DataFrame) -> None:
-    fig, axes = plt.subplots(3, 1, figsize=(8, 9), sharex=True)
+    fig, axes = plt.subplots(3, 1, figsize=(8, 9.5), sharex=True)
+    s = season
 
     ax = axes[0]
-    ax.plot(season["Year"], season["pts_per_player"], color="#444444")
+    ax.plot(s["Year"], s["pts_per_player"], color="#B0413E", lw=1.6)
+    ax.fill_between(s["Year"], 0, s["pts_per_player"], color="#B0413E",
+                    alpha=0.12)
+    peak = s.loc[s["pts_per_player"].idxmax()]
+    ax.annotate(f"peak {int(peak['pts_per_player']):,.0f} ({int(peak['Year'])})",
+                (peak["Year"], peak["pts_per_player"]), xytext=(0, 12),
+                textcoords="offset points", ha="center", fontsize=9)
+    ax.set_ylim(0, s["pts_per_player"].max() * 1.25)
     ax.set_ylabel("PTS per player-season")
-    ax.set_title("Raw volume falls steeply...", fontsize=11, loc="left")
+    ax.set_title("Raw volume: peaks ~800, ends ~520 — looks like a collapse",
+                 fontsize=11, loc="left")
 
     ax = axes[1]
-    ax.plot(season["Year"], season["lg_pts_per_36"], color="#1f77b4")
+    ax.plot(s["Year"], s["lg_pts_per_36"], color="#4C72B0", lw=1.6)
+    ax.fill_between(s["Year"], s["lg_pts_per_36"].min() * 0.94, s["lg_pts_per_36"],
+                    color="#4C72B0", alpha=0.12)
+    ax.set_ylim(s["lg_pts_per_36"].min() * 0.94,
+                s["lg_pts_per_36"].max() * 1.06)
+    ax.annotate(f"1967: {s.loc[s['Year'] == 1967, 'lg_pts_per_36'].iloc[0]:.1f}",
+                (1967, s.loc[s["Year"] == 1967, "lg_pts_per_36"].iloc[0]),
+                xytext=(-30, 10), textcoords="offset points", fontsize=9)
     ax.set_ylabel("League PTS / 36 MP")
-    ax.set_title("...the per-minute rate falls far less", fontsize=11, loc="left")
+    ax.set_title("Per-minute rate: only ~16.6 → ~14 PTS/36 across the same span",
+                 fontsize=11, loc="left")
 
     ax = axes[2]
-    ax.plot(season["Year"], season["scoring_index"], color="#d62728")
+    ax.plot(s["Year"], s["scoring_index"], color="#55A868", lw=1.6)
     ax.axhline(1.0, color="#999999", linewidth=0.8, linestyle="--")
+    ax.fill_between(s["Year"], s["scoring_index"], 1.0,
+                    where=s["scoring_index"] >= 1.0, color="#55A868",
+                    alpha=0.18)
+    ax.fill_between(s["Year"], s["scoring_index"], 1.0,
+                    where=s["scoring_index"] < 1.0, color="#B0413E",
+                    alpha=0.18)
+    lo = s.loc[s["scoring_index"].idxmin()]
+    hi = s.loc[s["scoring_index"].idxmax()]
+    ax.annotate(f"hardest {int(lo['Year'])} ({lo['scoring_index']:.2f})",
+                (lo["Year"], lo["scoring_index"]), xytext=(10, -14),
+                textcoords="offset points", fontsize=9)
+    ax.annotate(f"easiest {int(hi['Year'])} ({hi['scoring_index']:.2f})",
+                (hi["Year"], hi["scoring_index"]), xytext=(-40, 8),
+                textcoords="offset points", fontsize=9)
+    ax.set_ylim(0.75, 1.20)
     ax.set_ylabel("Scoring index")
     ax.set_xlabel("Season")
-    ax.set_title("Era index (1.0 = 1950-2017 average league PTS/36)",
+    ax.set_title("Era index (1.0 = 1952-2017 average league PTS/36)",
                  fontsize=11, loc="left")
 
     for ax in axes:
-        ax.set_xlim(season["Year"].min(), season["Year"].max())
+        ax.set_xlim(s["Year"].min(), s["Year"].max())
         ax.grid(alpha=0.25)
-    fig.suptitle("Why era adjustment matters (league baselines from 1952)", y=0.99)
+    fig.suptitle("Why era adjustment matters\n"
+                 "(dips at 1999 and 2012 are lockout-shortened seasons)",
+                 y=0.995, fontsize=12)
     fig.tight_layout()
     fig.savefig(ERA_CURVES_PNG)
     plt.close(fig)
@@ -138,37 +172,60 @@ def plot_era_decades(decade: pd.DataFrame) -> None:
 
 
 def _annotate_players(ax, cohort: pd.DataFrame, xcol: str, ycol: str,
-                      picks: list[str], offsets: dict[str, tuple[int, int]]) -> None:
+                      picks: list[str], offsets: dict[str, tuple]) -> None:
     sub = cohort[cohort["Player"].isin(picks)]
     ax.scatter(sub[xcol], sub[ycol], facecolors="none", edgecolors="#222222",
                s=70, linewidths=1.2, zorder=3)
     for _i, r in sub.iterrows():
-        dx, dy = offsets.get(r["Player"], (6, 6))
-        label = r["Player"].rstrip("*").replace("'s", "'s")
+        dx, dy = offsets.get(r["Player"], (6, 6))[:2]
+        ha = offsets.get(r["Player"], (0, 0, "left"))[2] if len(
+            offsets.get(r["Player"], ())) > 2 else "left"
+        label = r["Player"].rstrip("*")
         ax.annotate(label, (r[xcol], r[ycol]), xytext=(dx, dy),
-                    textcoords="offset points", fontsize=8)
+                    textcoords="offset points", ha=ha, fontsize=8, zorder=6)
 
 
 def plot_cluster_scatter(cohort: pd.DataFrame, xcol: str, ycol: str,
                          path, title: str, picks: list[str],
                          offsets: dict[str, tuple[int, int]],
-                         equal_aspect: bool = False) -> None:
-    fig, ax = plt.subplots(figsize=(7.5, 6))
+                         equal_aspect: bool = False,
+                         legend_loc: str = "lower right") -> None:
+    from matplotlib.lines import Line2D
+
+    fig, ax = plt.subplots(figsize=(7.8, 6.2))
     cluster_ids = sorted(cohort["cluster"].unique())
+    handles = []
     for cid in cluster_ids:
         sub = cohort[cohort["cluster"] == cid]
-        ax.scatter(sub[xcol], sub[ycol], s=12, alpha=0.45,
-                   color=CLUSTER_COLORS[cid % len(CLUSTER_COLORS)],
-                   label=f"{sub['cluster_name'].iloc[0]} (n={len(sub)})")
+        color = CLUSTER_COLORS[cid % len(CLUSTER_COLORS)]
+        ax.scatter(sub[xcol], sub[ycol], s=14, alpha=0.5, color=color,
+                   edgecolors="none")
+        handles.append(Line2D([], [], marker="o", linestyle="none",
+                              color=color, markersize=7, alpha=0.8,
+                              label=f"{sub['cluster_name'].iloc[0]} (n={len(sub)})"))
+    ax.axhline(cohort[ycol].median(), color="#bbbbbb", lw=0.8, ls=":", zorder=0)
+    ax.axvline(cohort[xcol].median(), color="#bbbbbb", lw=0.8, ls=":", zorder=0)
     cent = cohort.groupby("cluster")[[xcol, ycol]].mean()
-    ax.scatter(cent[xcol], cent[ycol], marker="X", s=180, c="#111111",
-               edgecolors="white", linewidths=1.0, zorder=4,
-               label="cluster centroid")
+    ax.scatter(cent[xcol], cent[ycol], marker="X", s=140, c="#111111",
+               edgecolors="white", linewidths=1.2, zorder=4)
+    for cid, row in cent.iterrows():
+        ax.annotate(cohort.loc[cohort["cluster"] == cid, "cluster_name"].iloc[0],
+                    (row[xcol], row[ycol]), xytext=(0, 12),
+                    textcoords="offset points", ha="center",
+                    fontsize=9, fontweight="bold", color="#111111", zorder=5)
     _annotate_players(ax, cohort, xcol, ycol, picks, offsets)
+    handles.append(Line2D([], [], marker="X", linestyle="none", color="#111111",
+                          markeredgecolor="white", markersize=11,
+                          label="cluster centroid"))
+    handles.append(Line2D([], [], marker="o", linestyle="none",
+                          markerfacecolor="none", markeredgecolor="#222222",
+                          markersize=7, markeredgewidth=1.2,
+                          label="landmark player"))
     ax.set_xlabel(xcol.replace("_", " "))
     ax.set_ylabel(ycol.replace("_", " "))
-    ax.set_title(title, fontsize=11, loc="left")
-    ax.legend(markerscale=2.2, fontsize=8, frameon=False, loc="best")
+    ax.set_title(title, fontsize=11.5, loc="left")
+    ax.legend(handles=handles, fontsize=8.5, frameon=True, framealpha=0.9,
+              loc=legend_loc)
     if equal_aspect:
         lim = max(cohort[xcol].max(), cohort[ycol].max()) * 1.05
         ax.plot([0, lim], [0, lim], color="#aaaaaa", linewidth=0.8,
@@ -203,9 +260,10 @@ def main() -> int:
         "Career scoring vs playmaking, per 100 possessions (1978-2017 cohort)",
         ["Michael Jordan*", "Magic Johnson*", "Steve Nash", "John Stockton*",
          "Allen Iverson*", "Hakeem Olajuwon*"],
-        {"Michael Jordan*": (8, -4), "Magic Johnson*": (8, 4),
-         "Steve Nash": (8, 4), "John Stockton*": (-14, 10),
-         "Allen Iverson*": (6, 8), "Hakeem Olajuwon*": (8, -10)},
+        {"Michael Jordan*": (8, -4, "left"), "Magic Johnson*": (8, -12, "left"),
+         "Steve Nash": (-10, 10, "right"), "John Stockton*": (0, 10, "center"),
+         "Allen Iverson*": (0, -16, "center"),
+         "Hakeem Olajuwon*": (0, -16, "center")},
     )
     plot_cluster_scatter(
         cohort, "trb_per_100_poss", "defense_per_100_poss",
@@ -213,10 +271,12 @@ def main() -> int:
         "Career rebounding vs steals+blocks, per 100 possessions",
         ["Dennis Rodman*", "Hakeem Olajuwon*", "Michael Jordan*",
          "David Robinson*", "Alvin Robertson"],
-        {"Dennis Rodman*": (6, -12), "Hakeem Olajuwon*": (8, 2),
-         "Michael Jordan*": (8, 2), "David Robinson*": (6, 6),
-         "Alvin Robertson": (-16, 10)},
-        equal_aspect=False,
+        {"Dennis Rodman*": (-10, -4, "right"),
+         "Hakeem Olajuwon*": (-4, -18, "center"),
+         "David Robinson*": (8, 4, "left"),
+         "Michael Jordan*": (0, 12, "center"),
+         "Alvin Robertson": (-8, 12, "center")},
+        equal_aspect=False, legend_loc="upper left",
     )
     print(f"wrote {ERA_CURVES_PNG}")
     print(f"wrote {ERA_DECADES_PNG}")

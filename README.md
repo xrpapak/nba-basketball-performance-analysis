@@ -1,19 +1,36 @@
 # Basketball Player & Team Performance Analysis
 
-## Project Overview
+**67 seasons. 24,624 player-seasons. 3,921 players. One command to verify all of it.**
 
-This project explores historical basketball data to uncover insights about player
-performance, consistency, team scoring dynamics, and player classification. The
-objective is to demonstrate both advanced SQL skills and analytical thinking
-through meaningful patterns and data-driven storytelling.
+A reproducible NBA analysis pipeline on a commodity laptop: advanced SQL on a local
+DuckDB warehouse, data-quality gates, era-adjusted player rates, KMeans career
+archetypes, and charts generated from the code — not hand-tuned spreadsheets.
 
-The dataset covers **24,624 player-seasons** across **3,921 players** from
-**1950 to 2017**.
+![Career archetypes](reports/figures/cluster_scatter_pts_ast.png)
 
-Originally a set of BigQuery queries, the project now runs end to end on a local
-machine with no cloud account: DuckDB builds the database from the raw CSVs, the
-queries execute against it, and a data quality suite guards every number that
-gets published.
+*1,387 modern-era careers (1978–2017) clustered on era-free per-100-possession
+rates: scorers, playmakers, rebounders — the raw scatter behind Section 6.*
+
+## What this project is about
+
+Counting stats lie across eras. Wilt Chamberlain's 4,029 points in 1962 is rank 1
+in raw career-scoring seasons — and rank **49** once each player is compared only
+against his own era. Anyone doing historical player evaluation hits this wall.
+This repo builds the full machinery around one answer:
+
+- **The warehouse** — three CSVs become a DuckDB database with layered views
+  (`make db`), replacing the project's origin as a pile of BigQuery queries
+  (kept in the repo for provenance).
+- **The guard rails** — 15 data-quality assertions, five of them *pinned
+  warnings* for real source-data defects (a player-name collision, `TOT`
+  inconsistencies) so published numbers cannot silently drift.
+- **The analysis** — 26 SQL statements across window functions, team scoring,
+  era adjustment; then KMeans clustering with silhouette k-selection, seed
+  stability checks, and named, human-readable archetypes.
+- **The delivery** — a findings memo and four figures regenerated from the
+  database, with the key claims pinned by tests. 55 tests total.
+
+`make all` runs every step end to end from a clean checkout.
 
 ---
 
@@ -70,6 +87,9 @@ make clean     # remove the database and generated output
 ```
 
 `make all` is the single command to verify the project from a clean checkout.
+
+**Built with:** SQL (window functions, CTEs, joins) · DuckDB · Python (pandas,
+NumPy, scikit-learn, matplotlib) · pytest · Makefile · Markdown reports.
 
 ---
 
@@ -242,12 +262,19 @@ impossible per-100 rates when applied to individuals.
 can never disagree with the tables above ([`tests/test_plots.py`](tests/test_plots.py)
 pins the era extremes the charts claim).
 
-| Figure | Shows |
-|---|---|
-| `era_curves.png` | raw PTS/player-season vs PTS/36 vs scoring index, 1952-2017 |
-| `era_decades.png` | mean scoring index by decade (1960s 1.11, 2000s 0.91) |
-| `cluster_scatter_pts_ast.png` | ast/100 vs pts/100, coloured by cluster |
-| `cluster_scatter_trb_def.png` | defense vs rebounds per 100 possessions |
+**Era curves** — raw volume vs per-minute rate vs the scoring index:
+
+![Era curves](reports/figures/era_curves.png)
+
+**Scoring environment by decade:**
+
+![Decades](reports/figures/era_decades.png)
+
+**Career archetypes** — the clustering cohort on two rate projections; centroids,
+cohort medians and landmark players annotated:
+
+![Scoring vs playmaking](reports/figures/cluster_scatter_pts_ast.png)
+![Rebounding vs defense](reports/figures/cluster_scatter_trb_def.png)
 
 The narrative summary of what the data says lives in
 [`reports/findings.md`](reports/findings.md).
