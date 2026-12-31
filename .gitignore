@@ -13,5 +13,9 @@ data/*.duckdb.wal
 # Generated query output (rebuilt by `make queries`)
 reports/queries/
 
+# Per-player cluster assignments (rebuilt by `make clusters`); the human
+# report reports/clusters.md is committed.
+reports/clusters.csv
+
 # macOS
 .DS_Store
