@@ -6,7 +6,7 @@
 
 A reproducible NBA analysis pipeline on a commodity laptop: advanced SQL on a local
 DuckDB warehouse, data-quality gates, era-adjusted player rates, KMeans career
-archetypes, and charts generated from the code — not hand-tuned spreadsheets.
+archetypes, and charts generated from the code. Not hand-tuned spreadsheets.
 
 ![Career archetypes](reports/figures/cluster_scatter_pts_ast.png)
 
