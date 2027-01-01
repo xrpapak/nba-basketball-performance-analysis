@@ -11,25 +11,25 @@ archetypes, and charts generated from the code. Not hand-tuned spreadsheets.
 ![Career archetypes](reports/figures/cluster_scatter_pts_ast.png)
 
 *1,387 modern-era careers (1978–2017) clustered on era-free per-100-possession
-rates: scorers, playmakers, rebounders — the raw scatter behind Section 6.*
+rates: scorers, playmakers, rebounders. The raw scatter behind Section 6.*
 
 ## What this project is about
 
-Counting stats lie across eras. Wilt Chamberlain's 4,029 points in 1962 is rank 1
-in raw career-scoring seasons — and rank **49** once each player is compared only
+Counting stats lie across eras. Wilt Chamberlain's 4,029 points in 1962 rank 1
+in raw career-scoring seasons and rank **49** once each player is compared only
 against his own era. Anyone doing historical player evaluation hits this wall.
 This repo builds the full machinery around one answer:
 
-- **The warehouse** — three CSVs become a DuckDB database with layered views
+- **The warehouse**: Three CSVs become a DuckDB database with layered views
   (`make db`), replacing the project's origin as a pile of BigQuery queries
   (kept in the repo for provenance).
-- **The guard rails** — 15 data-quality assertions, five of them *pinned
+- **The guard rails**: 15 data-quality assertions, five of them *pinned
   warnings* for real source-data defects (a player-name collision, `TOT`
   inconsistencies) so published numbers cannot silently drift.
-- **The analysis** — 26 SQL statements across window functions, team scoring,
+- **The analysis**: 26 SQL statements across window functions, team scoring,
   era adjustment; then KMeans clustering with silhouette k-selection, seed
   stability checks, and named, human-readable archetypes.
-- **The delivery** — a findings memo and four figures regenerated from the
+- **The delivery**: A findings memo and four figures regenerated from the
   database, with the key claims pinned by tests. 85 tests total.
 
 `make all` runs every step end to end from a clean checkout.
