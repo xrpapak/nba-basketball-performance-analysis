@@ -11,7 +11,7 @@ archetypes, and charts generated from the code. Not hand-tuned spreadsheets.
 ![Career archetypes](reports/figures/cluster_scatter_pts_ast.png)
 
 *1,387 modern-era careers (1978–2017) clustered on era-free per-100-possession
-rates: scorers, playmakers, rebounders. The raw scatter behind Section 6.*
+rates: scorers, playmakers, rebounders — the raw scatter behind Section 6.*
 
 ## What this project is about
 
@@ -20,7 +20,7 @@ in raw career-scoring seasons and rank **49** once each player is compared only
 against his own era. Anyone doing historical player evaluation hits this wall.
 This repo builds the full machinery around one answer:
 
-- **The warehouse**: Three CSVs become a DuckDB database with layered views
+- **The warehouse**: three CSVs become a DuckDB database with layered views
   (`make db`), replacing the project's origin as a pile of BigQuery queries
   (kept in the repo for provenance).
 - **The guard rails**: 15 data-quality assertions, five of them *pinned
@@ -29,7 +29,7 @@ This repo builds the full machinery around one answer:
 - **The analysis**: 26 SQL statements across window functions, team scoring,
   era adjustment; then KMeans clustering with silhouette k-selection, seed
   stability checks, and named, human-readable archetypes.
-- **The delivery**: A findings memo and four figures regenerated from the
+- **The delivery**: a findings memo and four figures regenerated from the
   database, with the key claims pinned by tests. 85 tests total.
 
 `make all` runs every step end to end from a clean checkout.
@@ -97,7 +97,7 @@ make clean     # remove the database and generated output
 
 `make all` is the single command to verify the project from a clean checkout.
 CI runs exactly that on every push, then fails if the pipeline changed a tracked
-source file. So, "reproducible" is enforced, not asserted. Regenerated artifacts
+source file — so "reproducible" is enforced, not asserted. Regenerated artifacts
 (matplotlib PNGs differ in font rasterisation across platforms) are reported
 rather than treated as failures.
 
@@ -234,7 +234,7 @@ season on common footing before comparing players:
 21. **Scoring environment index.** The easiest scoring season was 1967
     (`scoring_index` 1.158); the hardest was 1954 (0.795), with the mid-2000s
     (2004: 0.887) the toughest modern era.
-22. **Wilt's 4,029 points in 1962 stays rank 1 on raw PTS but fall to rank 49**
+22. **Wilt's 4,029 points in 1962 stays rank 1 on raw PTS but falls to rank 49**
     on within-era z-scores. Both rankings are useful; neither alone is honest.
 23-25. **Career rates per 100 possessions** (1978–2017 cohort), playmaker and
     archetype views.
