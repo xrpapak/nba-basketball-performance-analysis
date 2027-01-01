@@ -97,7 +97,7 @@ make clean     # remove the database and generated output
 
 `make all` is the single command to verify the project from a clean checkout.
 CI runs exactly that on every push, then fails if the pipeline changed a tracked
-source file — so "reproducible" is enforced, not asserted. Regenerated artifacts
+source file. So, "reproducible" is enforced, not asserted. Regenerated artifacts
 (matplotlib PNGs differ in font rasterisation across platforms) are reported
 rather than treated as failures.
 
@@ -117,7 +117,7 @@ Markdown reports.
 
 `season_stats` carries a `Tm = 'TOT'` row for players who changed teams
 mid-season, holding their season total. Aggregating raw stats without excluding
-`TOT` double counts those players. The `season_stats_team` view excludes them.
+`TOT` double-counts those players. The `season_stats_team` view excludes them.
 
 Full column documentation is in [`data/data_dictionary.md`](data/data_dictionary.md).
 
