@@ -229,12 +229,12 @@ Raw career totals rank players across incompatible eras. This section puts every
 season on common footing before comparing players:
 
 20. **Decade table, raw vs per-36.** The 1960s look like a 35% scoring boom in
-    raw points but score only ~16% above the 2010s per 36 minutes — the gap is
+    raw points but score only ~16% above the 2010s per 36 minutes. The gap is
     minutes and possessions.
 21. **Scoring environment index.** The easiest scoring season was 1967
     (`scoring_index` 1.158); the hardest was 1954 (0.795), with the mid-2000s
     (2004: 0.887) the toughest modern era.
-22. **Wilt's 4,029 points in 1962 stays rank 1 on raw PTS but falls to rank 49**
+22. **Wilt's 4,029 points in 1962 stays rank 1 on raw PTS but fall to rank 49**
     on within-era z-scores. Both rankings are useful; neither alone is honest.
 23-25. **Career rates per 100 possessions** (1978–2017 cohort), playmaker and
     archetype views.
